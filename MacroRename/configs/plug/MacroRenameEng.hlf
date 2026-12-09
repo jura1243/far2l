@@ -1,0 +1,40 @@
+.Language=English,English
+.PluginContents=Rename files with macros
+
+@Contents
+$ #Rename files with macros#
+    The plugin renames files using a name template with macros.
+It processes the selected files of the active panel; if nothing is
+selected, only the file under the cursor is renamed.
+
+#Macros#
+    #[N]#   old file name without extension
+    #[E]#   old file extension without the dot
+    #[C]#   sequential number: start number + file position in the list
+
+    Macros can be combined with any text and used several times.
+Lowercase #[n]#, #[e]#, #[c]# work as well.
+    Examples:
+    #photo_[C].[E]#      img001.jpg, img002.jpg -> photo_1.jpg, photo_2.jpg
+    #[N]_copy.[E]#       report.pdf -> report_copy.pdf
+    #[C].[E]#            a.txt, b.txt -> 100.txt, 101.txt (start number 100)
+
+#How to use#
+    1. Select files in the panel (or place the cursor on a file).
+    2. Press #F11# and choose "Rename files...".
+    3. Enter the new name template, e.g. #photo_[C].[E]#.
+    4. Set the start number for the #[C]# macro.
+    5. Press "Rename" (Enter). Esc cancels.
+
+    The template and the start number are remembered between runs.
+The template field has a history (Up/Down arrows).
+
+#Notes#
+    - Existing files are never overwritten: if the new name is already
+      taken, the file is skipped and counted as an error.
+    - Directories are renamed as well; ".." and "." are skipped.
+    - The new name must not contain "/" and must not be empty.
+    - The plugin works only with a file panel.
+    - File names are split at the last dot: archive.tar.gz gives
+      [N]=archive.tar, [E]=gz; a leading dot is not an extension
+      (.bashrc gives [N]=.bashrc, [E]=empty).

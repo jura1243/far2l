@@ -569,6 +569,16 @@ else()
         " COMPONENT system)
 endif()
 
+if (NOT DEFINED MACRORENAME OR MACRORENAME)
+    message(STATUS "MACRORENAME plugin enabled")
+    add_subdirectory (MacroRename)
+else()
+    message(STATUS "${ColorRed}MACRORENAME plugin disabled due to MACRORENAME=${MACRORENAME}${ColorNormal}")
+    install(CODE "
+        execute_process(COMMAND ${CMAKE_COMMAND} -E rm -f ${CMAKE_INSTALL_PREFIX}/lib/far2l/Plugins/MacroRename/plug/MacroRename.far-plug-wide)
+        " COMPONENT system)
+endif()
+
 ##############################
 # common install directives
 
