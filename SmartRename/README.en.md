@@ -17,13 +17,15 @@ on the name.
   |---|---|
   | `[N]` | old file name **without extension** |
   | `[E]` | old file extension **without the dot** |
-  | `[C]` | sequential number: start value + file position in the list (from 0) |
+  | `[C]` | sequential number: start value + file position in the list (from 0); padded with leading zeros to the "Number width" |
   | `[RN's/…/…/']` | regex substitution on the name **without extension** (see below) |
 
   Macros can also be written in lowercase (`[n]`, `[e]`, `[c]`, `[rn'…']`),
   combined with any text and used several times.
 - The start number is set in a separate dialog field (digits only)
-- The template and the start number are remembered between runs
+- **"Number width"** — the minimum digit count for `[C]`: the number is padded
+  with leading zeros (width 3: `5` → `005`, `42` → `042`); 0 — no padding
+- The template, the start number and the number width are remembered between runs
   (`~/.config/far2l/plugins/smartrename/config.ini`); the template field has a history
 - Existing files are **never overwritten**: if the target name is taken,
   the file is skipped and counted as an error
@@ -62,6 +64,7 @@ An invalid regular expression produces an error message and no renaming is perfo
 | `photo_[C].[E]` | 1 | `img001.jpg`, `img002.jpg` | `photo_1.jpg`, `photo_2.jpg` |
 | `[N]_copy.[E]` | — | `report.pdf` | `report_copy.pdf` |
 | `[C].[E]` | 100 | `a.txt`, `b.txt` | `100.txt`, `101.txt` |
+| `[C].[E]` | 7, width 3 | `a.txt`, `b.txt` | `007.txt`, `008.txt` |
 | `[N] ([C]).[E]` | 5 | `song.mp3` | `song (5).mp3` |
 | `prefix_[N].[E]` | — | `doc.odt` | `prefix_doc.odt` |
 | `[RN's/IMG_(\d+)/photo_$1/'].[E]` | — | `IMG_001.jpg` | `photo_001.jpg` |
@@ -168,6 +171,8 @@ far2l -set:System.PersonalPluginsPath=$HOME/.config/far2l/Plugins
    - **New name template** — e.g. `photo_[C].[E]`
      (Up/Down arrows — template history);
    - **Start number** — the number to start counting from (default 1);
+   - **Number width** — the minimum digit count for `[C]`, padded with leading
+     zeros (default 0 — no padding);
    - the **"Preview"** button — an "old name → new name" list without renaming
      (close it to return to the dialog);
    - the **"Rename"** button (Enter) — perform, **"Cancel"** (Esc) — exit.

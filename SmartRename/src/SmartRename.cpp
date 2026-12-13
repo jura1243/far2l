@@ -29,6 +29,7 @@ static PluginStartupInfo g_info;
 static FarStandardFunctions g_fsf;
 static std::wstring g_template = L"[N].[E]";
 static int g_start = 1;
+static int g_width = 0;
 
 // порядок строк должен совпадать с порядком строк в configs/plug/*.lng
 enum {
@@ -51,6 +52,7 @@ enum {
 	MBadRegex,
 	MPreviewBtn,
 	MPreviewTitle,
+	MWidthLabel,
 };
 
 static const wchar_t *GetMsg(int id)
@@ -200,7 +202,7 @@ static bool CompileTemplate(const std::wstring &tpl, std::vector<TemplatePart> &
 }
 
 static std::wstring ExpandParts(const std::vector<TemplatePart> &parts,
-	const std::wstring &base, const std::wstring &ext, int number)
+	const std::wstring &base, const std::wstring &ext, int number, int width)
 {
 	std::wstring out;
 	for (const auto &p : parts) {
@@ -208,7 +210,13 @@ static std::wstring ExpandParts(const std::vector<TemplatePart> &parts,
 			case TemplatePart::Text:       out += p.text; break;
 			case TemplatePart::BaseName:   out += base; break;
 			case TemplatePart::Extension:  out += ext; break;
-			case TemplatePart::Counter:    out += std::to_wstring(number); break;
+			case TemplatePart::Counter: {
+				std::wstring num = std::to_wstring(number);
+				if (width > (int)num.size())
+					num.insert(0, width - num.size(), L'0');
+				out += num;
+				break;
+			}
 			case TemplatePart::RegexSubst: out += std::regex_replace(base, p.regex, p.text, p.fmt); break;
 		}
 	}
@@ -265,10 +273,17 @@ static bool ParseNumber(const wchar_t *s, int &value)
 
 enum AskAction { AskCancel, AskRename, AskPreview };
 
-static AskAction AskTemplate(int count, std::wstring &tpl, int &start)
+// индексы элементов диалога шаблона
+enum {
+	IDX_TEMPLATE = 2, IDX_START = 4, IDX_WIDTH = 6,
+	BTN_RENAME = 10, BTN_PREVIEW = 11
+};
+
+static AskAction AskTemplate(int count, std::wstring &tpl, int &start, int &width)
 {
 	const std::wstring count_text = std::wstring(GetMsg(MCount)) + L" " + std::to_wstring(count);
 	const std::wstring start_text = std::to_wstring(start);
+	const std::wstring width_text = std::to_wstring(width);
 
 	FarDialogItem items[] = {
 		{DI_DOUBLEBOX, 3, 1, 62, 9, 0, {}, DIF_NONE,      0, GetMsg(MTitle), 0},
@@ -276,6 +291,8 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start)
 		{DI_EDIT,      5, 3, 60, 3, 0, {}, DIF_HISTORY,   0, tpl.c_str(), 0},
 		{DI_TEXT,      5, 4,  0, 4, 0, {}, DIF_NONE,      0, GetMsg(MStartLabel), 0},
 		{DI_FIXEDIT,  24, 4, 33, 4, 0, {}, DIF_MASKEDIT,  0, start_text.c_str(), 0},
+		{DI_TEXT,     36, 4,  0, 4, 0, {}, DIF_NONE,      0, GetMsg(MWidthLabel), 0},
+		{DI_FIXEDIT,  50, 4, 52, 4, 0, {}, DIF_MASKEDIT,  0, width_text.c_str(), 0},
 		{DI_TEXT,      5, 5,  0, 5, 0, {}, DIF_NONE,      0, GetMsg(MHint), 0},
 		{DI_TEXT,      5, 6,  0, 6, 0, {}, DIF_NONE,      0, count_text.c_str(), 0},
 		{DI_TEXT,      5, 7,  0, 7, 0, {}, DIF_SEPARATOR, 0, L"", 0},
@@ -283,8 +300,9 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start)
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MPreviewBtn), 0},
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MCancelBtn), 0},
 	};
-	items[2].Param.History = L"SmartRenameTemplate";
-	items[4].Param.Mask = L"999999999";
+	items[IDX_TEMPLATE].Param.History = L"SmartRenameTemplate";
+	items[IDX_START].Param.Mask = L"999999999";
+	items[IDX_WIDTH].Param.Mask = L"99";
 
 	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, 66, 11, L"Contents",
 		items, (int)(sizeof(items) / sizeof(items[0])), 0, 0, nullptr, 0);
@@ -293,14 +311,16 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start)
 
 	AskAction action = AskCancel;
 	const int result = g_info.DialogRun(dlg);
-	if (result == 8 || result == 9) {
-		const wchar_t *t = (const wchar_t *)g_info.SendDlgMessage(dlg, DM_GETCONSTTEXTPTR, 2, 0);
-		const wchar_t *s = (const wchar_t *)g_info.SendDlgMessage(dlg, DM_GETCONSTTEXTPTR, 4, 0);
-		int number = 0;
-		if (t && *t && ParseNumber(s, number)) {
+	if (result == BTN_RENAME || result == BTN_PREVIEW) {
+		const wchar_t *t = (const wchar_t *)g_info.SendDlgMessage(dlg, DM_GETCONSTTEXTPTR, IDX_TEMPLATE, 0);
+		const wchar_t *s = (const wchar_t *)g_info.SendDlgMessage(dlg, DM_GETCONSTTEXTPTR, IDX_START, 0);
+		const wchar_t *w = (const wchar_t *)g_info.SendDlgMessage(dlg, DM_GETCONSTTEXTPTR, IDX_WIDTH, 0);
+		int number = 0, wnum = 0;
+		if (t && *t && ParseNumber(s, number) && ParseNumber(w, wnum)) {
 			tpl = t;
 			start = number;
-			action = (result == 8) ? AskRename : AskPreview;
+			width = wnum;
+			action = (result == BTN_RENAME) ? AskRename : AskPreview;
 		} else {
 			ShowMessage(FMSG_WARNING, {GetMsg(MBadInput)});
 		}
@@ -310,7 +330,7 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start)
 }
 
 // Окно со списком "старое имя -> новое имя" для всех обрабатываемых файлов.
-static void ShowPreview(const std::vector<TemplatePart> &parts, int start, bool selected, int count)
+static void ShowPreview(const std::vector<TemplatePart> &parts, int start, int width, bool selected, int count)
 {
 	std::vector<std::wstring> lines;
 	for (int i = 0; i < count; ++i) {
@@ -319,7 +339,7 @@ static void ShowPreview(const std::vector<TemplatePart> &parts, int start, bool 
 			continue;
 		std::wstring base, ext;
 		SplitName(name, base, ext);
-		const std::wstring newname = ExpandParts(parts, base, ext, start + i);
+		const std::wstring newname = ExpandParts(parts, base, ext, start + i, width);
 		lines.push_back(name + L" \x2192 " + newname);
 	}
 
@@ -336,16 +356,16 @@ static void ShowPreview(const std::vector<TemplatePart> &parts, int start, bool 
 
 	// DI_LISTBOX рисует свою рамку (2 строки), поэтому под контент нужно +2 строки
 	const int content = std::max(1, std::min((int)lines.size(), 16));
-	const int width = (int)std::min<size_t>(std::max<size_t>(maxlen + 10, 44), 78);
+	const int dlgwidth = (int)std::min<size_t>(std::max<size_t>(maxlen + 10, 44), 78);
 	const int height = content + 7;
 	FarDialogItem items[] = {
-		{DI_DOUBLEBOX, 3, 1, width - 2, height - 2, 0, {}, DIF_NONE, 0, GetMsg(MPreviewTitle), 0},
-		{DI_LISTBOX,   5, 2, width - 4, height - 4, 1, {}, DIF_NONE, 0, L"", 0},
+		{DI_DOUBLEBOX, 3, 1, dlgwidth - 2, height - 2, 0, {}, DIF_NONE, 0, GetMsg(MPreviewTitle), 0},
+		{DI_LISTBOX,   5, 2, dlgwidth - 4, height - 4, 1, {}, DIF_NONE, 0, L"", 0},
 		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MOk), 0},
 	};
 	items[1].Param.ListItems = &farlist;
 
-	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, width, height, L"Contents",
+	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, dlgwidth, height, L"Contents",
 		items, (int)(sizeof(items) / sizeof(items[0])), 0, 0, nullptr, 0);
 	if (dlg != INVALID_HANDLE_VALUE) {
 		g_info.DialogRun(dlg);
@@ -375,9 +395,10 @@ static void RenameFiles()
 
 	std::wstring tpl = g_template;
 	int start = g_start;
+	int width = g_width;
 	std::vector<TemplatePart> parts;
 	for (;;) {
-		const AskAction action = AskTemplate(count, tpl, start);
+		const AskAction action = AskTemplate(count, tpl, start, width);
 		if (action == AskCancel)
 			return;
 		if (!CompileTemplate(tpl, parts)) {
@@ -385,7 +406,7 @@ static void RenameFiles()
 			return;
 		}
 		if (action == AskPreview) {
-			ShowPreview(parts, start, selected, count);
+			ShowPreview(parts, start, width, selected, count);
 			continue;
 		}
 		break; // AskRename
@@ -404,7 +425,7 @@ static void RenameFiles()
 
 		std::wstring base, ext;
 		SplitName(name, base, ext);
-		const std::wstring newname = ExpandParts(parts, base, ext, start + i);
+		const std::wstring newname = ExpandParts(parts, base, ext, start + i, width);
 
 		if (newname == name) {
 			++unchanged;
@@ -426,9 +447,11 @@ static void RenameFiles()
 
 	g_template = tpl;
 	g_start = start;
+	g_width = width;
 	KeyFileHelper kfh(INI_LOCATION);
 	kfh.SetString(INI_SECTION, "Template", tpl.c_str());
 	kfh.SetInt(INI_SECTION, "StartNumber", start);
+	kfh.SetInt(INI_SECTION, "NumberWidth", width);
 
 	g_info.Control(PANEL_ACTIVE, FCTL_UPDATEPANEL, 0, 0);
 	g_info.Control(PANEL_ACTIVE, FCTL_REDRAWPANEL, 0, 0);
@@ -455,6 +478,9 @@ SHAREDSYMBOL void WINAPI SetStartupInfoW(const struct PluginStartupInfo *Info)
 	g_start = kfh.GetInt("StartNumber", 1);
 	if (g_start < 0)
 		g_start = 1;
+	g_width = kfh.GetInt("NumberWidth", 0);
+	if (g_width < 0)
+		g_width = 0;
 }
 
 SHAREDSYMBOL void WINAPI GetPluginInfoW(struct PluginInfo *Info)
