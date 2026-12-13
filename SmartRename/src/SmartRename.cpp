@@ -3,7 +3,8 @@
 
 	Вызов: F11 -> "Переименование файлов..."
 	Макросы в шаблоне: [N] - старое имя без расширения, [E] - старое расширение,
-	[C] - порядковый номер (начальное число задаётся в диалоге).
+	[C] - порядковый номер (начальное число задаётся в диалоге),
+	[RN's/шаблон/замена/флаги'] - regex-замена в имени без расширения.
 	Обрабатываются выделенные файлы, если выделения нет - файл под курсором.
 */
 
@@ -15,6 +16,7 @@
 #include <KeyFileHelper.h>
 
 #include <cstdlib>
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -44,6 +46,7 @@ enum {
 	MRenamed,
 	MUnchanged,
 	MFailed,
+	MBadRegex,
 };
 
 static const wchar_t *GetMsg(int id)
@@ -73,30 +76,137 @@ static void SplitName(const std::wstring &name, std::wstring &base, std::wstring
 	}
 }
 
-static std::wstring ExpandTemplate(const std::wstring &tpl, const std::wstring &base,
-	const std::wstring &ext, int number)
+struct TemplatePart {
+	enum Kind { Text, BaseName, Extension, Counter, RegexSubst } kind = Text;
+	std::wstring text;      // Text: литерал; RegexSubst: строка замены
+	std::wregex regex;      // RegexSubst
+	std::regex_constants::match_flag_type fmt = std::regex_constants::format_default;
+};
+
+// Разбор sed-выражения s/шаблон/замена/флаги. Разделитель — любой символ после s
+// (обычно '/'); внутри шаблона/замены его можно экранировать как \<разделитель>.
+// Флаги: i — без учёта регистра, g — заменять все совпадения (иначе только первое).
+static bool ParseSed(const std::wstring &expr, TemplatePart &part)
 {
-	std::wstring out;
+	if (expr.size() < 3 || expr[0] != L's')
+		return false;
+	const wchar_t delim = expr[1];
+
+	std::vector<std::wstring> fields;
+	std::wstring cur;
+	for (size_t i = 2; i < expr.size(); ++i) {
+		const wchar_t c = expr[i];
+		if (c == L'\\' && i + 1 < expr.size() && expr[i + 1] == delim) {
+			cur += delim;
+			++i;
+		} else if (c == delim) {
+			fields.push_back(cur);
+			cur.clear();
+		} else {
+			cur += c;
+		}
+	}
+	fields.push_back(cur);
+
+	if (fields.size() < 2 || fields.size() > 3)
+		return false;
+
+	bool icase = false, global = false;
+	if (fields.size() == 3) {
+		for (wchar_t f : fields[2]) {
+			if (f == L'i')
+				icase = true;
+			else if (f == L'g')
+				global = true;
+			else
+				return false;
+		}
+	}
+
+	try {
+		std::regex_constants::syntax_option_type opts = std::regex_constants::ECMAScript;
+		if (icase)
+			opts |= std::regex_constants::icase;
+		part.regex.assign(fields[0], opts);
+	} catch (const std::regex_error &) {
+		return false;
+	}
+	part.text = fields[1];
+	part.fmt = global ? std::regex_constants::format_default : std::regex_constants::format_first_only;
+	part.kind = TemplatePart::RegexSubst;
+	return true;
+}
+
+// Компилирует шаблон один раз; false — если какое-то regex-выражение неверно.
+static bool CompileTemplate(const std::wstring &tpl, std::vector<TemplatePart> &parts)
+{
+	parts.clear();
+	std::wstring lit;
+	auto flush = [&]() {
+		if (!lit.empty()) {
+			TemplatePart p;
+			p.kind = TemplatePart::Text;
+			p.text = lit;
+			parts.push_back(std::move(p));
+			lit.clear();
+		}
+	};
+
 	for (size_t i = 0; i < tpl.size(); ++i) {
-		if (tpl[i] == L'[' && i + 2 < tpl.size() && tpl[i + 2] == L']') {
-			const wchar_t c = tpl[i + 1];
-			if (c == L'N' || c == L'n') {
-				out += base;
-				i += 2;
-				continue;
+		const wchar_t c = tpl[i];
+		if (c == L'[') {
+			if (i + 3 < tpl.size()
+					&& (tpl[i + 1] == L'R' || tpl[i + 1] == L'r')
+					&& (tpl[i + 2] == L'N' || tpl[i + 2] == L'n')
+					&& tpl[i + 3] == L'\'') {
+				const size_t close = tpl.find(L"']", i + 4);
+				if (close != std::wstring::npos) {
+					TemplatePart p;
+					if (!ParseSed(tpl.substr(i + 4, close - (i + 4)), p))
+						return false;
+					flush();
+					parts.push_back(std::move(p));
+					i = close + 1;
+					continue;
+				}
 			}
-			if (c == L'E' || c == L'e') {
-				out += ext;
-				i += 2;
-				continue;
-			}
-			if (c == L'C' || c == L'c') {
-				out += std::to_wstring(number);
-				i += 2;
-				continue;
+			if (i + 2 < tpl.size() && tpl[i + 2] == L']') {
+				const wchar_t m = tpl[i + 1];
+				TemplatePart::Kind k = TemplatePart::Text;
+				if (m == L'N' || m == L'n')
+					k = TemplatePart::BaseName;
+				else if (m == L'E' || m == L'e')
+					k = TemplatePart::Extension;
+				else if (m == L'C' || m == L'c')
+					k = TemplatePart::Counter;
+				if (k != TemplatePart::Text) {
+					flush();
+					TemplatePart p;
+					p.kind = k;
+					parts.push_back(std::move(p));
+					i += 2;
+					continue;
+				}
 			}
 		}
-		out += tpl[i];
+		lit += c;
+	}
+	flush();
+	return true;
+}
+
+static std::wstring ExpandParts(const std::vector<TemplatePart> &parts,
+	const std::wstring &base, const std::wstring &ext, int number)
+{
+	std::wstring out;
+	for (const auto &p : parts) {
+		switch (p.kind) {
+			case TemplatePart::Text:       out += p.text; break;
+			case TemplatePart::BaseName:   out += base; break;
+			case TemplatePart::Extension:  out += ext; break;
+			case TemplatePart::Counter:    out += std::to_wstring(number); break;
+			case TemplatePart::RegexSubst: out += std::regex_replace(base, p.regex, p.text, p.fmt); break;
+		}
 	}
 	return out;
 }
@@ -216,6 +326,12 @@ static void RenameFiles()
 	if (!AskTemplate(count, tpl, start))
 		return;
 
+	std::vector<TemplatePart> parts;
+	if (!CompileTemplate(tpl, parts)) {
+		ShowMessage(FMSG_WARNING, {GetMsg(MBadRegex)});
+		return;
+	}
+
 	const std::wstring dir = GetPanelDir();
 	std::wstring prefix = dir;
 	if (!prefix.empty() && prefix.back() != L'/')
@@ -229,7 +345,7 @@ static void RenameFiles()
 
 		std::wstring base, ext;
 		SplitName(name, base, ext);
-		const std::wstring newname = ExpandTemplate(tpl, base, ext, start + i);
+		const std::wstring newname = ExpandParts(parts, base, ext, start + i);
 
 		if (newname == name) {
 			++unchanged;
