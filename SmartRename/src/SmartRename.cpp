@@ -31,7 +31,7 @@ static PluginStartupInfo g_info;
 static FarStandardFunctions g_fsf;
 static std::wstring g_template = L"[N].[E]";
 static int g_start = 1;
-static int g_width = 0;
+static int g_width = 1;
 
 // порядок строк должен совпадать с порядком строк в configs/plug/*.lng
 enum {
@@ -481,9 +481,9 @@ SHAREDSYMBOL void WINAPI SetStartupInfoW(const struct PluginStartupInfo *Info)
 	g_start = kfh.GetInt("StartNumber", 1);
 	if (g_start < 0)
 		g_start = 1;
-	g_width = kfh.GetInt("NumberWidth", 0);
+	g_width = kfh.GetInt("NumberWidth", 1);
 	if (g_width < 0)
-		g_width = 0;
+		g_width = 1;
 }
 
 SHAREDSYMBOL void WINAPI GetPluginInfoW(struct PluginInfo *Info)

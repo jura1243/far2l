@@ -26,7 +26,7 @@ on the name.
   combined with any text and used several times.
 - The start number is set in a separate dialog field (digits only)
 - **"Number width"** — the minimum digit count for `[C]`: the number is padded
-  with leading zeros (width 3: `5` → `005`, `42` → `042`); 0 — no padding
+  with leading zeros (width 3: `5` → `005`, `42` → `042`); default 1 — no padding
 - The template, the start number and the number width are remembered between runs
   (`~/.config/far2l/plugins/smartrename/config.ini`); the template field has a history
 - Existing files are **never overwritten**: if the target name is taken,
@@ -174,7 +174,7 @@ far2l -set:System.PersonalPluginsPath=$HOME/.config/far2l/Plugins
      (Up/Down arrows — template history);
    - **Start number** — the number to start counting from (default 1);
    - **Number width** — the minimum digit count for `[C]`, padded with leading
-     zeros (default 0 — no padding);
+     zeros (default 1 — no padding);
    - the **"Preview"** button — an "old name → new name" list without renaming
      (close it to return to the dialog);
    - the **"Rename"** button (Enter) — perform, **"Cancel"** (Esc) — exit.
