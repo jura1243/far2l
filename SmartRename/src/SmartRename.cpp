@@ -277,7 +277,7 @@ enum AskAction { AskCancel, AskRename, AskPreview };
 
 // индексы элементов диалога шаблона
 enum {
-	IDX_TEMPLATE = 2, IDX_START = 4, IDX_WIDTH = 6,
+	IDX_TEMPLATE = 2, IDX_WIDTH = 4, IDX_START = 6,
 	BTN_RENAME = 10, BTN_PREVIEW = 11
 };
 
@@ -292,10 +292,10 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start, int &widt
 		{DI_DOUBLEBOX, 3, 1, 62, 9, 0, {}, DIF_NONE,      0, title_text.c_str(), 0},
 		{DI_TEXT,      5, 2,  0, 2, 0, {}, DIF_NONE,      0, GetMsg(MTemplateLabel), 0},
 		{DI_EDIT,      5, 3, 60, 3, 0, {}, DIF_HISTORY,   0, tpl.c_str(), 0},
-		{DI_TEXT,      5, 4,  0, 4, 0, {}, DIF_NONE,      0, GetMsg(MStartLabel), 0},
-		{DI_FIXEDIT,  24, 4, 33, 4, 0, {}, DIF_MASKEDIT,  0, start_text.c_str(), 0},
-		{DI_TEXT,     36, 4,  0, 4, 0, {}, DIF_NONE,      0, GetMsg(MWidthLabel), 0},
-		{DI_FIXEDIT,  50, 4, 52, 4, 0, {}, DIF_MASKEDIT,  0, width_text.c_str(), 0},
+		{DI_TEXT,      5, 4,  0, 4, 0, {}, DIF_NONE,      0, GetMsg(MWidthLabel), 0},
+		{DI_FIXEDIT,  19, 4, 21, 4, 0, {}, DIF_MASKEDIT,  0, width_text.c_str(), 0},
+		{DI_TEXT,     24, 4,  0, 4, 0, {}, DIF_NONE,      0, GetMsg(MStartLabel), 0},
+		{DI_FIXEDIT,  41, 4, 50, 4, 0, {}, DIF_MASKEDIT,  0, start_text.c_str(), 0},
 		{DI_TEXT,      5, 5,  0, 5, 0, {}, DIF_NONE,      0, GetMsg(MHint), 0},
 		{DI_TEXT,      5, 6,  0, 6, 0, {}, DIF_NONE,      0, count_text.c_str(), 0},
 		{DI_TEXT,      5, 7,  0, 7, 0, {}, DIF_SEPARATOR, 0, L"", 0},
