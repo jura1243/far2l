@@ -31,6 +31,8 @@ on the name.
   if any); `..` and `.` are skipped
 - After the run the panel is refreshed and a summary is shown:
   how many were renamed, how many names were unchanged, how many errors
+- The **"Preview"** button shows an "old name → new name" list for all files
+  **before renaming**, so the result can be checked in advance
 
 ### How the name is split
 
@@ -166,6 +168,8 @@ far2l -set:System.PersonalPluginsPath=$HOME/.config/far2l/Plugins
    - **New name template** — e.g. `photo_[C].[E]`
      (Up/Down arrows — template history);
    - **Start number** — the number to start counting from (default 1);
+   - the **"Preview"** button — an "old name → new name" list without renaming
+     (close it to return to the dialog);
    - the **"Rename"** button (Enter) — perform, **"Cancel"** (Esc) — exit.
 5. A summary message appears and the panel is refreshed.
 

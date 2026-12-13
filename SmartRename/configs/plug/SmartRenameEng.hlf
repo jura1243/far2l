@@ -44,7 +44,9 @@ An invalid regular expression produces an error message.
     2. Press #F11# and choose "Rename files...".
     3. Enter the new name template, e.g. #photo_[C].[E]#.
     4. Set the start number for the #[C]# macro.
-    5. Press "Rename" (Enter). Esc cancels.
+    5. The "Preview" button shows an "old name → new name" list for all
+       files without renaming; close it to return to the template.
+    6. Press "Rename" (Enter). Esc cancels.
 
     The template and the start number are remembered between runs.
 The template field has a history (Up/Down arrows).

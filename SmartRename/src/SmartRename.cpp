@@ -5,6 +5,7 @@
 	Макросы в шаблоне: [N] - старое имя без расширения, [E] - старое расширение,
 	[C] - порядковый номер (начальное число задаётся в диалоге),
 	[RN's/шаблон/замена/флаги'] - regex-замена в имени без расширения.
+	Кнопка "Просмотр" показывает список "старое имя -> новое имя" до переименования.
 	Обрабатываются выделенные файлы, если выделения нет - файл под курсором.
 */
 
@@ -15,6 +16,7 @@
 #include <utils.h>
 #include <KeyFileHelper.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <regex>
 #include <string>
@@ -47,6 +49,8 @@ enum {
 	MUnchanged,
 	MFailed,
 	MBadRegex,
+	MPreviewBtn,
+	MPreviewTitle,
 };
 
 static const wchar_t *GetMsg(int id)
@@ -259,7 +263,9 @@ static bool ParseNumber(const wchar_t *s, int &value)
 	return true;
 }
 
-static bool AskTemplate(int count, std::wstring &tpl, int &start)
+enum AskAction { AskCancel, AskRename, AskPreview };
+
+static AskAction AskTemplate(int count, std::wstring &tpl, int &start)
 {
 	const std::wstring count_text = std::wstring(GetMsg(MCount)) + L" " + std::to_wstring(count);
 	const std::wstring start_text = std::to_wstring(start);
@@ -274,6 +280,7 @@ static bool AskTemplate(int count, std::wstring &tpl, int &start)
 		{DI_TEXT,      5, 6,  0, 6, 0, {}, DIF_NONE,      0, count_text.c_str(), 0},
 		{DI_TEXT,      5, 7,  0, 7, 0, {}, DIF_SEPARATOR, 0, L"", 0},
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MRenameBtn), 0},
+		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MPreviewBtn), 0},
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MCancelBtn), 0},
 	};
 	items[2].Param.History = L"SmartRenameTemplate";
@@ -282,23 +289,68 @@ static bool AskTemplate(int count, std::wstring &tpl, int &start)
 	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, 66, 11, L"Contents",
 		items, (int)(sizeof(items) / sizeof(items[0])), 0, 0, nullptr, 0);
 	if (dlg == INVALID_HANDLE_VALUE)
-		return false;
+		return AskCancel;
 
-	bool ok = false;
-	if (g_info.DialogRun(dlg) == 8) {
+	AskAction action = AskCancel;
+	const int result = g_info.DialogRun(dlg);
+	if (result == 8 || result == 9) {
 		const wchar_t *t = (const wchar_t *)g_info.SendDlgMessage(dlg, DM_GETCONSTTEXTPTR, 2, 0);
 		const wchar_t *s = (const wchar_t *)g_info.SendDlgMessage(dlg, DM_GETCONSTTEXTPTR, 4, 0);
 		int number = 0;
 		if (t && *t && ParseNumber(s, number)) {
 			tpl = t;
 			start = number;
-			ok = true;
+			action = (result == 8) ? AskRename : AskPreview;
 		} else {
 			ShowMessage(FMSG_WARNING, {GetMsg(MBadInput)});
 		}
 	}
 	g_info.DialogFree(dlg);
-	return ok;
+	return action;
+}
+
+// Окно со списком "старое имя -> новое имя" для всех обрабатываемых файлов.
+static void ShowPreview(const std::vector<TemplatePart> &parts, int start, bool selected, int count)
+{
+	std::vector<std::wstring> lines;
+	for (int i = 0; i < count; ++i) {
+		const std::wstring name = GetItemName(selected, i);
+		if (name.empty() || name == L".." || name == L".")
+			continue;
+		std::wstring base, ext;
+		SplitName(name, base, ext);
+		const std::wstring newname = ExpandParts(parts, base, ext, start + i);
+		lines.push_back(name + L" \x2192 " + newname);
+	}
+
+	std::vector<FarListItem> listitems(lines.size());
+	size_t maxlen = 0;
+	for (size_t i = 0; i < lines.size(); ++i) {
+		listitems[i].Flags = 0;
+		listitems[i].Text = lines[i].c_str();
+		listitems[i].Reserved[0] = listitems[i].Reserved[1] = listitems[i].Reserved[2] = 0;
+		if (lines[i].size() > maxlen)
+			maxlen = lines[i].size();
+	}
+	FarList farlist = {(int)listitems.size(), listitems.data()};
+
+	// DI_LISTBOX рисует свою рамку (2 строки), поэтому под контент нужно +2 строки
+	const int content = std::max(1, std::min((int)lines.size(), 16));
+	const int width = (int)std::min<size_t>(std::max<size_t>(maxlen + 10, 44), 78);
+	const int height = content + 7;
+	FarDialogItem items[] = {
+		{DI_DOUBLEBOX, 3, 1, width - 2, height - 2, 0, {}, DIF_NONE, 0, GetMsg(MPreviewTitle), 0},
+		{DI_LISTBOX,   5, 2, width - 4, height - 4, 1, {}, DIF_NONE, 0, L"", 0},
+		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MOk), 0},
+	};
+	items[1].Param.ListItems = &farlist;
+
+	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, width, height, L"Contents",
+		items, (int)(sizeof(items) / sizeof(items[0])), 0, 0, nullptr, 0);
+	if (dlg != INVALID_HANDLE_VALUE) {
+		g_info.DialogRun(dlg);
+		g_info.DialogFree(dlg);
+	}
 }
 
 static void RenameFiles()
@@ -323,13 +375,20 @@ static void RenameFiles()
 
 	std::wstring tpl = g_template;
 	int start = g_start;
-	if (!AskTemplate(count, tpl, start))
-		return;
-
 	std::vector<TemplatePart> parts;
-	if (!CompileTemplate(tpl, parts)) {
-		ShowMessage(FMSG_WARNING, {GetMsg(MBadRegex)});
-		return;
+	for (;;) {
+		const AskAction action = AskTemplate(count, tpl, start);
+		if (action == AskCancel)
+			return;
+		if (!CompileTemplate(tpl, parts)) {
+			ShowMessage(FMSG_WARNING, {GetMsg(MBadRegex)});
+			return;
+		}
+		if (action == AskPreview) {
+			ShowPreview(parts, start, selected, count);
+			continue;
+		}
+		break; // AskRename
 	}
 
 	const std::wstring dir = GetPanelDir();
