@@ -1,5 +1,5 @@
 /*
-	MacroRename - плагин для far2l: переименование файлов по шаблону с макросами.
+	SmartRename - плагин для far2l: переименование файлов по шаблону с макросами.
 
 	Вызов: F11 -> "Переименование файлов..."
 	Макросы в шаблоне: [N] - старое имя без расширения, [E] - старое расширение,
@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-#define INI_LOCATION InMyConfig("plugins/macrorename/config.ini")
+#define INI_LOCATION InMyConfig("plugins/smartrename/config.ini")
 #define INI_SECTION  "Settings"
 
 static PluginStartupInfo g_info;
@@ -166,7 +166,7 @@ static bool AskTemplate(int count, std::wstring &tpl, int &start)
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MRenameBtn), 0},
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MCancelBtn), 0},
 	};
-	items[2].Param.History = L"MacroRenameTemplate";
+	items[2].Param.History = L"SmartRenameTemplate";
 	items[4].Param.Mask = L"999999999";
 
 	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, 66, 11, L"Contents",

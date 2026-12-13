@@ -1,4 +1,4 @@
-# MacroRename — плагин переименования файлов для far2l
+# SmartRename — плагин переименования файлов для far2l
 
 Переименование файлов по шаблону с макросами: старое имя, старое расширение
 и порядковый номер с настраиваемым начальным числом.
@@ -20,7 +20,7 @@
   комбинировать с любым текстом и использовать несколько раз.
 - Начальный номер задаётся отдельным полем в диалоге (только цифры)
 - Шаблон и начальный номер запоминаются между запусками
-  (`~/.config/far2l/plugins/macrorename/config.ini`), у поля шаблона есть история
+  (`~/.config/far2l/plugins/smartrename/config.ini`), у поля шаблона есть история
 - Существующие файлы **не перезаписываются**: если целевое имя занято,
   файл пропускается и попадает в счётчик ошибок
 - Каталоги тоже переименовываются (для них `[E]` — часть после последней точки,
@@ -52,21 +52,21 @@
 
 Интерфейс плагина переведён на английский и русский языки. Файлы перевода
 лежат в `configs/plug/` и при сборке копируются рядом с модулем плагина
-(`Plugins/MacroRename/plug/`):
+(`Plugins/SmartRename/plug/`):
 
 | Файл | Язык |
 |---|---|
-| `MacroRenameEng.lng` | английский (запасной, если язык far2l не поддержан) |
-| `MacroRenameRus.lng` | русский |
+| `SmartRenameEng.lng` | английский (запасной, если язык far2l не поддержан) |
+| `SmartRenameRus.lng` | русский |
 
 Язык выбирается автоматически по текущему языку интерфейса far2l
 (Параметры → Основные настройки → Язык). Строки в `.lng` идут в порядке
-перечисления `M*` в `src/MacroRename.cpp` — при добавлении новых строк
+перечисления `M*` в `src/SmartRename.cpp` — при добавлении новых строк
 порядок должен совпадать в обоих файлах и в перечислении.
 
 **Справка (F1):** в диалоге плагина нажмите **F1** — откроется встроенная
 справка far2l с описанием макросов и порядка работы. Файлы справки:
-`configs/plug/MacroRenameEng.hlf` и `configs/plug/MacroRenameRus.hlf`
+`configs/plug/SmartRenameEng.hlf` и `configs/plug/SmartRenameRus.hlf`
 (тема `Contents`, язык выбирается по языку справки far2l).
 
 ## Сборка
@@ -75,7 +75,7 @@
 
 ```bash
 cmake -B _build -DCMAKE_BUILD_TYPE=Release
-cmake --build _build --target MacroRename
+cmake --build _build --target SmartRename
 ```
 
 Если каталог сборки уже настроен (как `_build` в этом репозитории),
@@ -84,10 +84,10 @@ cmake --build _build --target MacroRename
 Результат сборки:
 
 ```
-_build/install/Plugins/MacroRename/plug/MacroRename.far-plug-wide
+_build/install/Plugins/SmartRename/plug/SmartRename.far-plug-wide
 ```
 
-Отключить плагин при сборке: `-DMACRORENAME=no`.
+Отключить плагин при сборке: `-DSMARTRENAME=no`.
 
 ## Установка и запуск
 
@@ -109,10 +109,10 @@ cd /path/to/far2l/_build/install
 
 ```bash
 # системная установка (нужен root)
-sudo cp -r _build/install/Plugins/MacroRename /usr/lib/far2l/Plugins/
+sudo cp -r _build/install/Plugins/SmartRename /usr/lib/far2l/Plugins/
 
 # либо portable-сборка
-cp -r _build/install/Plugins/MacroRename /path/to/far2l/Plugins/
+cp -r _build/install/Plugins/SmartRename /path/to/far2l/Plugins/
 ```
 
 Перезапустите far2l — плагины загружаются при старте.
@@ -121,11 +121,11 @@ cp -r _build/install/Plugins/MacroRename /path/to/far2l/Plugins/
 
 В far2l: **F9 → Параметры → Параметры менеджера внешних модулей →
 «Путь к персональным плагинам»** — укажите каталог, например
-`~/.config/far2l/Plugins`, и скопируйте туда `MacroRename`:
+`~/.config/far2l/Plugins`, и скопируйте туда `SmartRename`:
 
 ```bash
 mkdir -p ~/.config/far2l/Plugins
-cp -r _build/install/Plugins/MacroRename ~/.config/far2l/Plugins/
+cp -r _build/install/Plugins/SmartRename ~/.config/far2l/Plugins/
 ```
 
 То же самое без диалога, ключом при запуске:
@@ -159,7 +159,7 @@ far2l -set:System.PersonalPluginsPath=$HOME/.config/far2l/Plugins
 
 ## Устройство
 
-Один файл `src/MacroRename.cpp`, четыре экспорта API far2l:
+Один файл `src/SmartRename.cpp`, четыре экспорта API far2l:
 
 | Экспорт | Назначение |
 |---|---|
