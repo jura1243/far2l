@@ -6,6 +6,7 @@ $ #Rename files with macros#
     The plugin renames files using a name template with macros.
 It processes the selected files of the active panel; if nothing is
 selected, only the file under the cursor is renamed.
+    Plugin version: 2.0.
 
 #Macros#
     #[N]#   old file name without extension

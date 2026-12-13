@@ -25,6 +25,8 @@
 #define INI_LOCATION InMyConfig("plugins/smartrename/config.ini")
 #define INI_SECTION  "Settings"
 
+#define SMARTRENAME_VERSION L"2.0"
+
 static PluginStartupInfo g_info;
 static FarStandardFunctions g_fsf;
 static std::wstring g_template = L"[N].[E]";
@@ -284,9 +286,10 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start, int &widt
 	const std::wstring count_text = std::wstring(GetMsg(MCount)) + L" " + std::to_wstring(count);
 	const std::wstring start_text = std::to_wstring(start);
 	const std::wstring width_text = std::to_wstring(width);
+	const std::wstring title_text = std::wstring(GetMsg(MTitle)) + L" " + SMARTRENAME_VERSION;
 
 	FarDialogItem items[] = {
-		{DI_DOUBLEBOX, 3, 1, 62, 9, 0, {}, DIF_NONE,      0, GetMsg(MTitle), 0},
+		{DI_DOUBLEBOX, 3, 1, 62, 9, 0, {}, DIF_NONE,      0, title_text.c_str(), 0},
 		{DI_TEXT,      5, 2,  0, 2, 0, {}, DIF_NONE,      0, GetMsg(MTemplateLabel), 0},
 		{DI_EDIT,      5, 3, 60, 3, 0, {}, DIF_HISTORY,   0, tpl.c_str(), 0},
 		{DI_TEXT,      5, 4,  0, 4, 0, {}, DIF_NONE,      0, GetMsg(MStartLabel), 0},

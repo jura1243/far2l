@@ -2,6 +2,8 @@
 
 *Русская версия: [README.md](README.md)*
 
+**Version:** 2.0
+
 Rename files using a template with macros: the old name, the old extension,
 a sequential number with a configurable start value, and a regex substitution
 on the name.
